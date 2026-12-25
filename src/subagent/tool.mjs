@@ -4,11 +4,11 @@ import { defineTool, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
 import { buildActivationSpec } from './plan.mjs'
 import { startRun, finishRun } from '../status/index.mjs'
 
-const TOOL_DESCRIPTION = '把任务交给一个独立的子代理（子代理有自己的上下文、自己的守则，只把结果报回来）。'
-  + '用于简单、固定的活：写文件、改配置、单点调查。'
-  + 'feedback=false 时静默：跑完不把完成通知投回本会话（父会话不会被叫醒、不多走一步），结果留在子代理的会话日志里（要查可用 ctx_inspect）；'
-  + 'feedback=true（默认）与原生 subagent 一样，完成后自动把完成通知投回本会话。'
-  + '和原生 subagent 一样：立刻返回子代理名字，不阻塞；子代理请求里的注入已由本插件精简。'
+const TOOL_DESCRIPTION = '把任务交给一个独立的子代理（子代理有自己的上下文和精简守则，不占用本会话的长前缀）。'
+  + '简单、固定的活（写文件、改配置、单点调查）用 feedback=false 静默跑：跑完不投完成通知，父会话不被叫醒、不多走一步；'
+  + '更复杂、需要确认完成状态的活，用 feedback=true（默认）：完成后自动把完成通知投回本会话，同原生 subagent。'
+  + '静默的结果留在子代理的会话日志里，要查用 ctx_inspect。'
+  + '立刻返回子代理名字，不阻塞。'
 
 export function buildSubagentTool({ ctx, getCfg }) {
   const cfg0 = getCfg()
@@ -33,7 +33,7 @@ export function buildSubagentTool({ ctx, getCfg }) {
       },
       feedback: {
         type: 'boolean',
-        description: '可选，默认 true。true = 完成后把完成通知投回本会话（同原生 subagent）；false = 静默，不发完成通知。',
+        description: '可选，默认 true。简单固定的活传 false（静默，不投完成通知、省一步）；需要知道结果或确认完成状态的传 true。',
       },
     },
     output: {
