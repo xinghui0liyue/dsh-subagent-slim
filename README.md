@@ -21,6 +21,22 @@
    - `feedback: true`（默认）→ `delivery: 'parent'`，完成后自动把完成通知投回本会话（与原生一致）；
    - `feedback: false` → `delivery: 'caller'`，**静默**：跑完不发完成通知，父会话不会被叫醒、不多走一步；结果留在子代理的会话日志里（要用 `ctx_inspect` 或读日志查）。
 
+## 目录结构
+
+```
+lib/index.js                      插件入口（按 agent 注册 subagent_run；读配置；不自带代理）
+src/config/index.mjs              配置层：读 $DSH_HOME/subagent-slim/config.json（热读，支持注释）
+src/rules/index.mjs               子代理守则文件读取（热读）+ <system-reminder> 包装
+src/detect/index.mjs              子代理会话判定（sid 不以 session- 开头；兜底看消息特征）
+src/trim/index.mjs                请求精简：按文本块认 AGENTS / Auto map / skills / current session 并改写
+src/processor/index.mjs           网关处理器（hooks.processors 加载）：detect → trim → changed/meta/日志
+src/subagent/plan.mjs             subagent_run 参数 → ctx.subagents.startActivation 的 spec（feedback → delivery）
+src/subagent/tool.mjs             subagent_run 的工具定义（defineTool）
+config/config.example.json        配置示例（带注释）
+config/subagent-rules.example.md  子代理守则示例（拷到 $DSH_HOME/subagent-slim/subagent-rules.md）
+test/run.mjs                      自测：node test/run.mjs
+```
+
 ## 为什么做
 
 - 实测（2026-12-24，一个原生子代理）：一次请求约 19,077 input token，其中约 17,200 字符是各种注入，大半用不上。
