@@ -1,0 +1,40 @@
+{
+  "name": "dsh-subagent-slim",
+  "version": "0.1.0",
+  "description": "Trim DSH subagent requests (replace the global workspace instructions with a short subagent rules file, drop Auto map / skills / session snapshot extras) and add a quiet subagent tool with a feedback switch. Runs as a dsh-request-gateway processor.",
+  "license": "MIT",
+  "keywords": [
+    "deepseek",
+    "dsh",
+    "dsh-plugin",
+    "subagent",
+    "context"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xinghui0liyue/dsh-subagent-slim.git"
+  },
+  "homepage": "https://github.com/xinghui0liyue/dsh-subagent-slim#readme",
+  "bugs": {
+    "url": "https://github.com/xinghui0liyue/dsh-subagent-slim/issues"
+  },
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js"
+  },
+  "files": [
+    "lib",
+    "src",
+    "config",
+    "cordis.patch.yml"
+  ],
+  "scripts": {
+    "test": "node test/run.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

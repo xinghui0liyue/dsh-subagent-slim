@@ -1,0 +1,20 @@
+{
+  // dsh-subagent-slim 配置（$DSH_HOME/subagent-slim/config.json）
+  // 全部字段可省略；除 tool.name 外都是热读（改完下一轮生效，不用重启）
+  "enabled": true,
+  "rulesFile": "",                         // 空 = $DSH_HOME/subagent-slim/subagent-rules.md（子代理守则，热读）
+  "trim": {
+    "enabled": true,
+    "agentsInstructions": true,            // 全局设置（AGENTS.md）那段 system-reminder → 换成子代理守则
+    "autoMap": true,                       // 删 Auto map（项目文件清单）
+    "skills": true,                        // 删 skills 列表
+    "sessionSnapshot": true                // current session 快照只留 Current working directory
+  },
+  "sessionSidPrefix": "session-",          // 会话 sid 不以它开头 → 判定为子代理会话（子代理 sid 是 UUID）
+  "tool": {
+    "enabled": true,                       // 注册 subagent_run 工具
+    "name": "subagent_run",                // 改这个名字要重启
+    "provider": "spawn"                    // ctx.subagents 的 provider 名（原生 subagent 用的就是 spawn）
+  },
+  "debugLog": false                        // true = 日志里附上守则文件缺失等警告
+}

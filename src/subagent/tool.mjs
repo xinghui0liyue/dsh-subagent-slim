@@ -1,0 +1,72 @@
+// subagent_run 工具定义：与原生 subagent 同一套 ctx.subagents.startActivation，
+// 只多一个 feedback 布尔参数（true=完成通知投回父会话；false=静默不投）。
+import { defineTool, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
+import { buildActivationSpec } from './plan.mjs'
+
+const TOOL_DESCRIPTION = '把任务交给一个独立的子代理（子代理有自己的上下文、自己的守则，只把结果报回来）。'
+  + '用于简单、固定的活：写文件、改配置、单点调查。'
+  + 'feedback=false 时静默：跑完不把完成通知投回本会话（父会话不会被叫醒、不多走一步），结果留在子代理的会话日志里（要查可用 ctx_inspect）；'
+  + 'feedback=true（默认）与原生 subagent 一样，完成后自动把完成通知投回本会话。'
+  + '和原生 subagent 一样：立刻返回子代理名字，不阻塞；子代理请求里的注入已由本插件精简。'
+
+export function buildSubagentTool({ ctx, getCfg }) {
+  const cfg0 = getCfg()
+  const toolName = (cfg0 && cfg0.tool && cfg0.tool.name) || 'subagent_run'
+  return defineTool({
+    name: toolName,
+    description: TOOL_DESCRIPTION,
+    parameters: {
+      description: {
+        type: 'string',
+        required: true,
+        description: '简短的任务描述（3-5 个词，显示用）。用用户当前请求的语言。',
+      },
+      prompt: {
+        type: 'string',
+        required: true,
+        description: '完整、自包含的任务说明：子代理看不到本会话的上下文，该给它的都要写进去（路径、要做什么、怎么算完成）。',
+      },
+      name: {
+        type: 'string',
+        description: '可选：给子代理起个短名（小写字母/数字/连字符，字母开头，最多 32 字符，同级唯一）。不填默认 agent-1、agent-2……',
+      },
+      feedback: {
+        type: 'boolean',
+        description: '可选，默认 true。true = 完成后把完成通知投回本会话（同原生 subagent）；false = 静默，不发完成通知。',
+      },
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          kind: { type: 'string', required: true, const: 'activation' },
+          name: { type: 'string', required: true },
+        },
+      },
+      render: (_args, value) => [{ type: 'text', text: `started subagent ${value.name}` }],
+      presentationMeta: (_args, value) => ({ kind: value.kind, name: value.name }),
+    },
+    isConcurrencySafe: () => true,
+    async execute(args, exec) {
+      const cfg = getCfg()
+      const parent = exec && exec.agent
+      if (!parent) {
+        throw new ToolContextUnavailableError(toolName + ' requires a calling agent (exec.agent was undefined)')
+      }
+      let maxDepth
+      try {
+        if (ctx.subagents && typeof ctx.subagents.resolveMaxDepth === 'function') {
+          maxDepth = ctx.subagents.resolveMaxDepth(cfg.tool && cfg.tool.maxDepth)
+        }
+      } catch {}
+      const spec = buildActivationSpec({ args, cfg, parent, signal: exec.signal, maxDepth })
+      const started = await ctx.subagents.startActivation(spec)
+      if (spec.delivery === 'caller') {
+        // 静默模式：不 await 结果；接住 rejection，免得变成 unhandled rejection
+        try { Promise.resolve(started.result).catch(() => {}) } catch {}
+      }
+      return { kind: 'activation', name: started.name }
+    },
+  })
+}
