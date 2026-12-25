@@ -5,9 +5,9 @@ import { buildActivationSpec } from './plan.mjs'
 import { startRun, finishRun } from '../status/index.mjs'
 
 const TOOL_DESCRIPTION = '把任务交给一个独立的子代理（子代理有自己的上下文和精简守则，不占用本会话的长前缀）。'
-  + '简单、固定的活（写文件、改配置、单点调查）用 feedback=false 静默跑：跑完不投完成通知，父会话不被叫醒、不多走一步；'
-  + '更复杂、需要确认完成状态的活，用 feedback=true（默认）：完成后自动把完成通知投回本会话，同原生 subagent。'
-  + '静默的结果留在子代理的会话日志里，要查用 ctx_inspect。'
+  + '执行过程长、产出大，或者不想让完成通知叫醒本会话的活，用 feedback=false 静默跑：跑完不投完成通知，父会话不多走一步；结果留在子代理的会话日志里，要查用 ctx_inspect。'
+  + '一两个工具就能做完的简单小活自己做更省（子代理还有约 1.2 万 token 的前缀开销）；需要确认完成状态的活用 feedback=true（默认），完成后自动把完成通知投回本会话（同原生 subagent）。'
+  + '和原生 subagent 一样可以并行：同一条消息里连发多个。'
   + '立刻返回子代理名字，不阻塞。'
 
 export function buildSubagentTool({ ctx, getCfg }) {
@@ -33,7 +33,7 @@ export function buildSubagentTool({ ctx, getCfg }) {
       },
       feedback: {
         type: 'boolean',
-        description: '可选，默认 true。简单固定的活传 false（静默，不投完成通知、省一步）；需要知道结果或确认完成状态的传 true。',
+        description: '可选，默认 true。执行过程长/产出大或不想被通知叫醒的活传 false（静默，不投完成通知）；需要知道结果或确认完成状态的传 true；简单小活自己做更省。',
       },
     },
     output: {
