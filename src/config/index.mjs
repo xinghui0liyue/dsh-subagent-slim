@@ -19,6 +19,9 @@ export const DEFAULTS = {
     name: 'subagent_run',
     provider: 'spawn',                   // ctx.subagents 的 provider 名（原生 subagent 用的就是 spawn）
   },
+  runStatus: {
+    enabled: true,                        // 在输入框下方显示 subagent_run 运行中的子代理（类似长任务的「后台任务」条）
+  },
   debugLog: false,
 }
 
@@ -69,6 +72,7 @@ export function mergeConfig(base, over) {
   const out = { ...base, ...(over || {}) }
   out.trim = { ...(base.trim || {}), ...((over && over.trim) || {}) }
   out.tool = { ...(base.tool || {}), ...((over && over.tool) || {}) }
+  out.runStatus = { ...(base.runStatus || {}), ...((over && over.runStatus) || {}) }
   return out
 }
 

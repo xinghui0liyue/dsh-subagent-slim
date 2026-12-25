@@ -2,6 +2,7 @@
 // 只多一个 feedback 布尔参数（true=完成通知投回父会话；false=静默不投）。
 import { defineTool, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
 import { buildActivationSpec } from './plan.mjs'
+import { startRun, finishRun } from '../status/index.mjs'
 
 const TOOL_DESCRIPTION = '把任务交给一个独立的子代理（子代理有自己的上下文、自己的守则，只把结果报回来）。'
   + '用于简单、固定的活：写文件、改配置、单点调查。'
@@ -62,9 +63,30 @@ export function buildSubagentTool({ ctx, getCfg }) {
       } catch {}
       const spec = buildActivationSpec({ args, cfg, parent, signal: exec.signal, maxDepth })
       const started = await ctx.subagents.startActivation(spec)
-      if (spec.delivery === 'caller') {
-        // 静默模式：不 await 结果；接住 rejection，免得变成 unhandled rejection
-        try { Promise.resolve(started.result).catch(() => {}) } catch {}
+      // 运行状态表：界面输入框下方显示「子代理 N 个运行中」（配置 runStatus.enabled=false 可关）
+      let runId = ''
+      try {
+        const rsOn = !(cfg.runStatus && cfg.runStatus.enabled === false) && cfg.enabled !== false
+        if (rsOn) {
+          const parentSid = String((parent && parent.session && parent.session.id) || (parent && parent.id) || '')
+          runId = startRun({
+            session: parentSid,
+            name: (started && started.name) || '',
+            label: spec.label,
+            feedback: spec.delivery !== 'caller',
+          })
+        }
+      } catch { /* 状态表出错不影响工具本身 */ }
+      {
+        const done = () => { try { finishRun(runId) } catch {} }
+        try {
+          // 不 await 结果（工具立刻返回）；挂 then/end 用来把条目从状态表移除并发（静默模式也接住 rejection）
+          const p = Promise.resolve(started && started.result)
+          p.then(done, done)
+          if (spec.delivery === 'caller') p.catch(() => {})
+        } catch {
+          done()
+        }
       }
       return { kind: 'activation', name: started.name }
     },

@@ -8,6 +8,7 @@ import { detectSubagent, isSubagentSid } from '../src/detect/index.mjs'
 import { trimSubagentRequest, classifyBlock, sessionSnapshotCwdOnly } from '../src/trim/index.mjs'
 import { create as createProcessor } from '../src/processor/index.mjs'
 import { buildActivationSpec } from '../src/subagent/plan.mjs'
+import { startRun, finishRun, listRunning, clearRuns, makeStateHandler, ROUTE as STATUS_ROUTE } from '../src/status/index.mjs'
 
 let pass = 0
 let fail = 0
@@ -211,6 +212,41 @@ test('plan: feedback 映射 delivery', () => {
   let threw = false
   try { buildActivationSpec({ args: { prompt: '' }, cfg, parent, signal }) } catch { threw = true }
   if (!threw) throw new Error('空 prompt 应报错')
+})
+
+test('status: 登记 / 按会话过滤 / 结束移除', () => {
+  clearRuns()
+  const a = startRun({ session: 'session-aaa', name: 'helper', label: '写文件', feedback: true })
+  const b = startRun({ session: 'session-bbb', name: 'agent-1', label: '查配置', feedback: false })
+  if (listRunning('session-aaa').length !== 1 || listRunning('session-aaa')[0].name !== 'helper') throw new Error('按会话过滤不对')
+  if (listRunning('session-aaa')[0].feedback !== true || listRunning('session-bbb')[0].feedback !== false) throw new Error('feedback 没记对')
+  if (listRunning('').length !== 2) throw new Error('空 session 应返回全部')
+  finishRun(a)
+  if (listRunning('session-aaa').length !== 0 || listRunning('session-bbb').length !== 1) throw new Error('结束移除不对')
+  finishRun(b)
+  clearRuns()
+})
+
+test('status: 路由 GET 返回任务；runStatus.enabled=false 返回空；非 GET 405', async () => {
+  clearRuns()
+  const id = startRun({ session: 'session-aaa', name: 'helper', label: '写文件', feedback: false })
+  const call = async (cfg, method = 'GET', url = STATUS_ROUTE + '?session=session-aaa') => {
+    let status = 0
+    let body = ''
+    const res = { writeHead: (s) => { status = s }, end: (b) => { body = String(b || '') } }
+    await makeStateHandler(() => cfg)({ method, url }, res)
+    return { status, json: body ? JSON.parse(body) : null }
+  }
+  const on = await call({ enabled: true, runStatus: { enabled: true } })
+  if (on.status !== 200 || !on.json.ok || on.json.tasks.length !== 1 || on.json.tasks[0].label !== '写文件') throw new Error('GET 返回不对: ' + JSON.stringify(on))
+  const off = await call({ enabled: true, runStatus: { enabled: false } })
+  if (off.status !== 200 || off.json.tasks.length !== 0) throw new Error('runStatus=false 应返回空')
+  const masterOff = await call({ enabled: false, runStatus: { enabled: true } })
+  if (masterOff.json.tasks.length !== 0) throw new Error('enabled=false 应返回空')
+  const post = await call({ enabled: true }, 'POST')
+  if (post.status !== 405) throw new Error('POST 应 405')
+  finishRun(id)
+  clearRuns()
 })
 
 for (const c of cases) {

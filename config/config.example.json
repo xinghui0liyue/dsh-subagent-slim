@@ -16,5 +16,8 @@
     "name": "subagent_run",                // 改这个名字要重启
     "provider": "spawn"                    // ctx.subagents 的 provider 名（原生 subagent 用的就是 spawn）
   },
+  "runStatus": {
+    "enabled": true                        // 输入框下方显示 subagent_run 运行中的子代理（同长任务「后台任务」条）；false = 不显示
+  },
   "debugLog": false                        // true = 日志里附上守则文件缺失等警告
 }
